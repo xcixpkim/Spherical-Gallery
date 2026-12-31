@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 구글 검색 색인 제외 -->
+<meta name="googlebot" content="noindex" />
+<title>3D 구형 사진 갤러리 | Spherical-Gallery</title>
+<meta name="claude:search" content="사진을 3D 구체에 배열해 돌려 보고 눌러서 확대하는 인터랙티브 갤러리입니다. 내 사진을 추가할 수 있으며 Orbit Sphere, 포토 스피어 형태의 화면입니다.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<style>
+:root{--bg:#e4e3df;--mid:#f4f3ef;--ink:#171716;--sub:#6a6761;--glass:#ffffffb8;--line:#1717161a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141516;--mid:#26272a;--ink:#f1efea;--sub:#a39f97;--glass:#2c2d30c2;--line:#ffffff1c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141516;--mid:#26272a;--ink:#f1efea;--sub:#a39f97;--glass:#2c2d30c2;--line:#ffffff1c;color-scheme:dark}
+*{margin:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{--m:clamp(18px,3vmin,40px);--b:calc(env(safe-area-inset-bottom) + var(--m));background:radial-gradient(ellipse at 50% 46%,var(--mid),var(--bg) 72%);color:var(--ink);font:500 13px/1.5 'Pretendard',system-ui,sans-serif;word-break:keep-all;-webkit-tap-highlight-color:transparent;user-select:none}
+canvas{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}
+header,.mark,.hint,.count{position:fixed;pointer-events:none;text-shadow:0 0 14px var(--bg),0 0 4px var(--bg)}
+header{top:calc(env(safe-area-inset-top) + var(--m));left:calc(env(safe-area-inset-left) + var(--m))}
+.brand{letter-spacing:.04em;font-size:11px;margin-bottom:14px}
+h1{font-weight:600;font-size:clamp(28px,5.2vmin,66px);line-height:1.08;letter-spacing:-.03em}
+.count{top:calc(env(safe-area-inset-top) + var(--m));right:calc(env(safe-area-inset-right) + var(--m));color:var(--sub);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.hint{left:calc(env(safe-area-inset-left) + var(--m));bottom:var(--b);color:var(--sub);max-width:15em}
+.mark{right:calc(env(safe-area-inset-right) + var(--m));bottom:var(--b);text-align:right;font-weight:400;font-size:clamp(24px,4.2vmin,52px);line-height:1;letter-spacing:-.03em}
+nav{position:fixed;left:50%;bottom:var(--b);transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:99px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 14px 40px #0000001c,0 2px 6px #0000000d;white-space:nowrap}
+button{font:inherit;font-size:14px;border:0;background:none;color:var(--ink);height:44px;min-width:44px;padding:0 16px;border-radius:99px;cursor:pointer;transition:background .2s,transform .2s}
+button:hover{background:var(--line)}button:active{transform:scale(.94)}
+button:focus-visible{outline:2px solid #e8622c;outline-offset:2px}
+#main,#main:hover{background:var(--ink);color:var(--bg);padding:0;width:44px;display:grid;place-items:center}
+#main svg{transition:transform .5s cubic-bezier(.6,0,.2,1)}#main.on svg{transform:rotate(45deg)}
+[hidden]{display:none!important}
+@media (orientation:portrait){.hint{display:none}.mark{bottom:calc(var(--b) + 76px)}}
+@media (max-width:900px),(max-height:520px){.hint{display:none}}
+@media (max-width:760px) and (orientation:landscape){.mark{display:none}.brand{display:none}}
+header,.mark,.hint{transition:opacity .5s}.focus header,.focus .mark,.focus .hint{opacity:0}
+.brand,h1,.hint,.mark,.count{animation:rise .25s ease-out both}
+h1{animation-delay:50ms;text-wrap:balance}.count{animation-delay:.1s}.hint{animation-delay:.15s}.mark{animation-delay:.2s}
+@keyframes rise{from{opacity:0;translate:0 16px}}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.toast,.drop{position:fixed;z-index:2;opacity:0;visibility:hidden;transition:opacity .2s ease-out,translate .2s ease-out,visibility .2s}
+.toast{left:50%;bottom:calc(var(--b) + 68px);transform:translateX(-50%);translate:0 8px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);min-height:44px;padding:0 6px 0 18px;border-radius:99px;background:var(--ink);color:var(--bg);box-shadow:0 14px 40px #0003}
+.toast span{padding:8px 12px 8px 0}.toast button{color:inherit;height:36px;text-decoration:underline}
+.drop{inset:12px;display:grid;place-items:center;border:2px dashed var(--ink);border-radius:24px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:18px;pointer-events:none}
+.toast.on,.drop.on{opacity:1;visibility:visible;translate:0}
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50% 0;padding:4px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:12px;pointer-events:none;opacity:0;transition:opacity .15s}
+[data-tip]:focus-visible::after{opacity:1}
+@media (hover:hover){[data-tip]:hover::after{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div class="brand">Spherical Gallery</div><h1>Your moments,<br>in a sphere</h1></header>
+<div class="count" id="count" aria-live="polite"></div>
+<p class="hint">Drag to spin.<br>Tap to zoom.</p>
+<div class="mark">Turn it.<br>Relive it.</div>
+<nav><button id="main" aria-label="Add photos"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9 2v14M2 9h14"/></svg></button>
+<button id="add">Add photos</button><button id="prev" aria-label="Previous photo" data-tip="Previous (←)" hidden>←</button><button id="next" aria-label="Next photo" data-tip="Next (→)" hidden>→</button><button id="reset" hidden>Reset</button></nav>
+<div class="toast" role="status"><span id="msg"></span><button id="undo" hidden>Undo</button></div>
+<div class="drop" id="drop">Drop photos to add</div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), R=5, W=660, H=525, TW=2.4, TH=1.9, GAP=.55;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(35,1,.1,200), ball=new THREE.Group();
+scene.add(ball);
+const tiles=[];
+[[59,4],[29.5,8],[0,12],[-29.5,8],[-59,4]].forEach(([lat,n],row)=>{
+  const a=lat*Math.PI/180, geo=new THREE.PlaneGeometry(1,TH,8,8), q=geo.attributes.position;
+  for(let k=0;k<q.count;k++){
+    const y=q.getY(k), w=n!==12?TW:2*(R*Math.cos(a)-y*Math.sin(a))*Math.tan(Math.PI/n)-GAP;
+    q.setX(k,q.getX(k)*w);
+  }
+  for(let i=0;i<n;i++){
+    const b=(i+(row%2)*.5)/n*Math.PI*2;
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({transparent:true,alphaTest:.5,side:THREE.DoubleSide}));
+    m.position.set(R*Math.cos(a)*Math.sin(b),R*Math.sin(a),R*Math.cos(a)*Math.cos(b));
+    m.rotation.set(-a,b,0,'YXZ');
+    m.userData={a,b,home:m.position.clone()};
+    ball.add(m);tiles.push(m);
+  }
+});
+scene.fog=new THREE.Fog(0xe5e4e0,20,40);
+
+// 단색 예시 이미지
+function sample(i){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle=`hsl(${i*300/35},72%,55%)`;g.fillRect(0,0,W,H);return c}
+function texture(img){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const r=28;g.beginPath();g.moveTo(r,0);g.arcTo(W,0,W,H,r);g.arcTo(W,H,0,H,r);g.arcTo(0,H,0,0,r);g.arcTo(0,0,W,0,r);g.clip();g.fillStyle='#ffffff';g.fill();
+  const k=Math.max(W/img.width,H/img.height);
+  g.drawImage(img,(W-img.width*k)/2,(H-img.height*k)/2,img.width*k,img.height*k);
+  g.strokeStyle='#ffffff38';g.lineWidth=5;g.stroke();
+  const t=new THREE.CanvasTexture(c);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+let texs=[], photos=[];
+function apply(list){
+  texs.forEach(t=>t.dispose());texs=list.map(texture);
+  tiles.forEach((m,i)=>{m.userData.p=i%texs.length;m.material.map=texs[m.userData.p];m.material.needsUpdate=true});
+  unfocus();
+}
+const samples=()=>Array.from({length:36},(_,i)=>sample(i));
+const load=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src});
+
+// 이 기기에만 저장
+function db(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('orbit',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const tx=o.result.transaction('s',mode),q=fn(tx.objectStore('s'));tx.oncomplete=()=>{ok(q.result);o.result.close()};tx.onabort=()=>no(tx.error)}})}
+let timer, undo=null;
+function toast(text,back){clearTimeout(timer);undo=back||null;$('msg').textContent=text;$('undo').hidden=!back;const box=$('msg').parentNode;box.classList.add('on');timer=setTimeout(()=>box.classList.remove('on'),back?6000:3000)}
+async function save(){try{await db('readwrite',s=>photos.length?s.put(photos,'p'):s.delete('p'));return true}catch(e){toast('Not saved. Lost on reload.');return false}}
+async function add(files){
+  const list=[...files].filter(f=>f.type.startsWith('image/'));let bad=0;
+  for(const f of list.slice(0,tiles.length)){
+    const u=URL.createObjectURL(f);
+    try{const im=await load(u),k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      photos.push(c.toDataURL('image/jpeg',.85))}catch(e){bad++}
+    URL.revokeObjectURL(u);
+  }
+  photos=photos.slice(-tiles.length);
+  if(photos.length)apply(await Promise.all(photos.map(load)));
+  const ok=Math.min(list.length,tiles.length)-bad, over=list.length-tiles.length;
+  if(await save())toast(!list.length?'Only image files can be added':bad?ok+' added, '+bad+' failed to open':over>0?'Added the first '+tiles.length+' photos':ok+' photo(s) added');
+}
+
+let focus=null, zoom=1, homeZ=20, z=30, yaw=-.35, pitch=.2, vx=0, vy=0, tween=null;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function resize(){
+  const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;if(h<520&&w>h)cam.setViewOffset(w,h,0,h*.08,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();
+  const t=Math.tan(cam.fov*Math.PI/360);
+  homeZ=R/Math.sin(Math.atan(t*Math.min(cam.aspect*.93,h<520?.64:.72)));
+}
+function focusZ(){const t=2*Math.tan(cam.fov*Math.PI/360);return R+.5+Math.max(TH/(.6*t),TW/(.8*t*cam.aspect))}
+// 선택·해제 모두 같은 감속 곡선으로 이동
+function go(){tween={t:0,yaw,pitch,z};vx=vy=0}
+function button(){const on=!!focus;document.body.classList.toggle('focus',on);$('main').classList.toggle('on',on);$('main').setAttribute('aria-label',on?'Close':'Add photos');
+  $('add').hidden=on;$('prev').hidden=$('next').hidden=!on;$('reset').hidden=on||!photos.length;label()}
+function open(m){
+  focus=m;go();
+  const d=-m.userData.b-yaw;tween.ty=yaw+Math.atan2(Math.sin(d),Math.cos(d));tween.tp=m.userData.a;button();
+}
+function unfocus(){if(focus){focus=null;go();tween.ty=yaw;tween.tp=.12}button()}
+function label(){const two=v=>String(v).padStart(2,'0');$('count').textContent=two(focus?focus.userData.p+1:0)+' / '+two(texs.length)}
+const v=new THREE.Vector3(), front=m=>v.copy(m.userData.home).applyEuler(ball.rotation).z;
+const nearest=list=>list.sort((a,b)=>front(b)-front(a))[0];
+function step(d){
+  const n=texs.length,p=((focus?focus.userData.p:d>0?-1:0)+d+n)%n;
+  open(nearest(tiles.filter(m=>m.userData.p===p)));
+}
+const cv=renderer.domElement, pts=new Map(), ray=new THREE.Raycaster();
+let sx=0,sy=0,multi=false;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);vx=vy=0;if(pts.size==1){sx=e.clientX;sy=e.clientY;multi=false}else multi=true};
+cv.onpointermove=e=>{
+  const o=pts.get(e.pointerId);if(!o){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);hover=(ray.intersectObjects(tiles)[0]||{}).object;cv.style.cursor=hover?'pointer':'grab';return}
+  if(pts.size==2){const q=[...pts.values()].find(p=>p!==o),d=a=>Math.hypot(a.clientX-q.clientX,a.clientY-q.clientY);setZoom(zoom*d(o)/(d(e)||1))}
+  else if(!focus){const k=4/Math.min(innerWidth,innerHeight);tween=null;vx=(e.clientX-o.clientX)*k;vy=(e.clientY-o.clientY)*k;yaw+=vx;pitch=clamp(pitch+vy,-1.2,1.2)}
+  pts.set(e.pointerId,e);
+};
+cv.onpointerup=e=>{
+  pts.delete(e.pointerId);if(multi||pts.size)return;
+  const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.hypot(dx,dy)<9){
+    ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+    const hit=ray.intersectObjects(tiles)[0];
+    if(hit&&hit.object!==focus)open(hit.object);else unfocus();
+  }else if(focus&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))step(dx<0?1:-1);
+};
+cv.onpointercancel=e=>pts.delete(e.pointerId);
+const setZoom=v=>zoom=Math.min(1.4,Math.max(.55,v));
+cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*(1+e.deltaY*.001))},{passive:false});
+$('main').onclick=()=>focus?unfocus():$('file').click();
+$('add').onclick=()=>$('file').click();
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('reset').onclick=async()=>{const old=photos;photos=[];apply(samples());
+  if(await save())toast('Photos removed',async()=>{photos=old;apply(await Promise.all(old.map(load)));if(await save())toast('Photos restored')})};
+$('undo').onclick=()=>{const f=undo;undo=null;$('undo').hidden=true;if(f)f()};
+$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+ondragover=e=>{e.preventDefault();if(e.dataTransfer.types.includes('Files'))$('drop').classList.add('on')};
+ondragleave=e=>{if(!e.relatedTarget)$('drop').classList.remove('on')};
+ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');add(e.dataTransfer.files)};
+onkeydown=e=>{if(e.key=='Escape')unfocus();if(e.key=='ArrowRight')step(1);if(e.key=='ArrowLeft')step(-1)};
+onresize=resize;
+
+resize();z=homeZ*1.3;go();tween.ty=yaw+.6;tween.tp=.12;apply(samples());
+db('readonly',s=>s.get('p')).then(async p=>{if(p&&p.length){photos=p;apply(await Promise.all(p.map(load)))}}).catch(()=>{});
+let hover, born=performance.now();
+const sc=document.createElement('canvas');sc.width=sc.height=128;const sg=sc.getContext('2d'),gr=sg.createRadialGradient(64,64,0,64,64,64);
+gr.addColorStop(0,'#0003');gr.addColorStop(1,'#0000');sg.fillStyle=gr;sg.fillRect(0,0,128,128);
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(R*1.9,R*.34),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false,fog:false}));
+shadow.position.y=-R*1.17;scene.add(shadow);
+const paint=()=>scene.fog.color.set(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+paint();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+new MutationObserver(paint).observe(document.documentElement,{attributes:true});
+let last=performance.now();
+renderer.setAnimationLoop(now=>{
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const target=focus?focusZ():homeZ*zoom;
+  if(tween){
+    tween.t=calm?1:Math.min(1,tween.t+dt/1.05);
+    const t=tween.t,e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,mix=(a,b)=>a+(b-a)*e;
+    yaw=mix(tween.yaw,tween.ty);pitch=mix(tween.pitch,tween.tp);z=mix(tween.z,target);
+    if(t==1)tween=null;
+  }else{
+    if(!focus&&!pts.size){vx*=.94;vy*=.94;yaw+=vx+(calm?0:dt*.14);pitch=clamp(pitch+vy,-1.2,1.2)}
+    z+=(target-z)*(1-Math.exp(-8*dt));
+  }
+  ball.rotation.set(pitch,yaw,0);cam.position.z=z;
+  tiles.forEach((m,i)=>{
+    const u=calm?1:clamp((now-born-i*11)/900,0,1), grow=1-Math.pow(1-u,4);
+    const k=m===focus?1.09:m===hover&&!focus?1.06:1;
+    v.copy(m.userData.home).multiplyScalar(k*(1.6-.6*grow));m.position.lerp(v,u<1?1:1-Math.exp(-9*dt));m.scale.setScalar(.001+.999*grow);
+  });
+  shadow.material.opacity+=((focus?0:1)-shadow.material.opacity)*.1;
+  scene.fog.near=z-1;scene.fog.far=z+R*3.2;
+  renderer.render(scene,cam);
+});
+</script></body></html>
